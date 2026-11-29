@@ -59,6 +59,28 @@ const char riscv_fpr_names_abi[NFPR][NRC] =
   "fs8",  "fs9",  "fs10", "fs11", "ft8",  "ft9",  "ft10", "ft11"
 };
 
+/* Matrix registers.  */
+const char riscv_matr_names_numeric[NVECR][NRC] =
+{
+  "w0", "w1", "w2", "w3", "w4", "w5", "w6", "w7",
+  "w8", "w9", "w10", "w11", "w12", "w13", "w14", "w15",
+  "w16", "w17", "w18", "w19", "w20", "w21", "w22", "w23",
+  "w24", "w25", "w26", "w27", "w28", "w29", "w30", "w31"
+};
+
+const char riscv_matm_names_numeric[NVECM][NRC] = { "w0.t" };
+
+/* Tensor registers.  */
+const char riscv_tensr_names_numeric[NVECR][NRC] =
+{
+  "y0", "y1", "y2", "y3", "y4", "y5", "y6", "y7",
+  "y8", "y9", "y10", "y11", "y12", "y13", "y14", "y15",
+  "y16", "y17", "y18", "y19", "y20", "y21", "y22", "y23",
+  "y24", "y25", "y26", "y27", "y28", "y29", "y30", "y31"
+};
+
+const char riscv_tensm_names_numeric[NVECM][NRC] = { "y0.t" };
+
 /* Rounding modes.  */
 const char * const riscv_rm[8] =
 {
@@ -460,6 +482,10 @@ match_rd_x1x5_opcode (const struct riscv_opcode *op,
 
 const struct riscv_opcode riscv_opcodes[] =
 {
+/* The explicit algebra profile takes precedence for shared memory opcodes.  */
+#include "riscv-algebra-opc.h"
+#include "riscv-experimental-opc.h"
+
 /* name, xlen, isa, operands, match, mask, match_func, pinfo.  */
 
 /* Standard hints.  */
@@ -1297,16 +1323,23 @@ const struct riscv_opcode riscv_opcodes[] =
 {"fleq.h",      0, INSN_CLASS_ZFH_AND_ZFA, "d,S,T", MATCH_FLEQ_H, MASK_FLEQ_H, match_opcode, 0 },
 
 /* Zbb or zbkb instructions.  */
+{"clz", 0, INSN_CLASS_P, "d,s", 0x60001013, 0xfff0707f, match_opcode, 0},
 {"clz",        0, INSN_CLASS_ZBB,  "d,s",   MATCH_CLZ, MASK_CLZ, match_opcode, 0 },
 {"ctz",        0, INSN_CLASS_ZBB,  "d,s",   MATCH_CTZ, MASK_CTZ, match_opcode, 0 },
 {"cpop",       0, INSN_CLASS_ZBB,  "d,s",   MATCH_CPOP, MASK_CPOP, match_opcode, 0 },
+{"min", 0, INSN_CLASS_P, "d,s,t", 0x0a004033, 0xfe00707f, match_opcode, 0},
 {"min",        0, INSN_CLASS_ZBB,  "d,s,t", MATCH_MIN, MASK_MIN, match_opcode, 0 },
+{"max", 0, INSN_CLASS_P, "d,s,t", 0x0a006033, 0xfe00707f, match_opcode, 0},
 {"max",        0, INSN_CLASS_ZBB,  "d,s,t", MATCH_MAX, MASK_MAX, match_opcode, 0 },
+{"minu", 0, INSN_CLASS_P, "d,s,t", 0x0a005033, 0xfe00707f, match_opcode, 0},
 {"minu",       0, INSN_CLASS_ZBB,  "d,s,t", MATCH_MINU, MASK_MINU, match_opcode, 0 },
+{"maxu", 0, INSN_CLASS_P, "d,s,t", 0x0a007033, 0xfe00707f, match_opcode, 0},
 {"maxu",       0, INSN_CLASS_ZBB,  "d,s,t", MATCH_MAXU, MASK_MAXU, match_opcode, 0 },
+{"sext.b", 0, INSN_CLASS_P, "d,s", 0x60401013, 0xfff0707f, match_opcode, 0},
 {"sext.b",     0, INSN_CLASS_ZCB_AND_ZBB,  "Cs,Cw", MATCH_C_SEXT_B, MASK_C_SEXT_B, match_opcode, INSN_ALIAS | INSN_NON_EXACT },
 {"sext.b",     0, INSN_CLASS_ZBB,  "d,s",   MATCH_SEXT_B, MASK_SEXT_B, match_opcode, 0 },
 {"sext.b",     0, INSN_CLASS_I,         "d,s",   0, (int) M_SEXTB, NULL, INSN_MACRO },
+{"sext.h", 0, INSN_CLASS_P, "d,s", 0x60501013, 0xfff0707f, match_opcode, 0},
 {"sext.h",     0, INSN_CLASS_ZCB_AND_ZBB,  "Cs,Cw", MATCH_C_SEXT_H, MASK_C_SEXT_H, match_opcode, INSN_ALIAS | INSN_NON_EXACT },
 {"sext.h",     0, INSN_CLASS_ZBB,  "d,s",   MATCH_SEXT_H, MASK_SEXT_H, match_opcode, 0 },
 {"sext.h",     0, INSN_CLASS_I,         "d,s",   0, (int) M_EXTH, NULL, INSN_MACRO },
@@ -1315,6 +1348,7 @@ const struct riscv_opcode riscv_opcodes[] =
 {"zext.h",    64, INSN_CLASS_ZBB_OR_ZBKB,  "d,s",   MATCH_PACKW, MASK_PACKW | MASK_RS2, match_opcode, 0 },
 {"zext.h",     0, INSN_CLASS_I,         "d,s",   0, (int) M_EXTH, NULL, INSN_MACRO },
 {"orc.b",      0, INSN_CLASS_ZBB,  "d,s",   MATCH_GORCI | MATCH_SHAMT_ORC_B, MASK_GORCI | MASK_SHAMT, match_opcode, 0 },
+{"clzw", 64, INSN_CLASS_P, "d,s", 0x6000101b, 0xfff0707f, match_opcode, 0},
 {"clzw",      64, INSN_CLASS_ZBB,  "d,s",   MATCH_CLZW, MASK_CLZW, match_opcode, 0 },
 {"ctzw",      64, INSN_CLASS_ZBB,  "d,s",   MATCH_CTZW, MASK_CTZW, match_opcode, 0 },
 {"cpopw",     64, INSN_CLASS_ZBB,  "d,s",   MATCH_CPOPW, MASK_CPOPW, match_opcode, 0 },
@@ -1322,6 +1356,7 @@ const struct riscv_opcode riscv_opcodes[] =
 {"brev8",     64, INSN_CLASS_ZBKB,  "d,s",      MATCH_GREVI | MATCH_SHAMT_BREV8, MASK_GREVI | MASK_SHAMT, match_opcode, 0 },
 {"zip",       32, INSN_CLASS_ZBKB,  "d,s",      MATCH_SHFLI|MATCH_SHAMT_ZIP_32, MASK_SHFLI|MASK_SHAMT, match_opcode, 0 },
 {"unzip",     32, INSN_CLASS_ZBKB,  "d,s",      MATCH_UNSHFLI|MATCH_SHAMT_ZIP_32, MASK_UNSHFLI|MASK_SHAMT, match_opcode, 0 },
+{"pack", 0, INSN_CLASS_P, "d,s,t", 0x08004033, 0xfe00707f, match_opcode, 0},
 {"pack",       0, INSN_CLASS_ZBKB,  "d,s,t",    MATCH_PACK, MASK_PACK, match_opcode, 0 },
 {"packh",      0, INSN_CLASS_ZBKB,  "d,s,t",    MATCH_PACKH, MASK_PACKH, match_opcode, 0 },
 {"packw",     64, INSN_CLASS_ZBKB,  "d,s,t",    MATCH_PACKW, MASK_PACKW, match_opcode, 0 },
@@ -1340,6 +1375,7 @@ const struct riscv_opcode riscv_opcodes[] =
 {"rorw",      64, INSN_CLASS_ZBB_OR_ZBKB,  "d,s,<", MATCH_RORIW, MASK_RORIW, match_opcode, INSN_ALIAS },
 
 /* Zba instructions.  */
+{"sh1add", 0, INSN_CLASS_P, "d,s,t", 0x20002033, 0xfe00707f, match_opcode, 0},
 {"sh1add",     0, INSN_CLASS_ZBA,  "d,s,t", MATCH_SH1ADD, MASK_SH1ADD, match_opcode, 0 },
 {"sh2add",     0, INSN_CLASS_ZBA,  "d,s,t", MATCH_SH2ADD, MASK_SH2ADD, match_opcode, 0 },
 {"sh3add",     0, INSN_CLASS_ZBA,  "d,s,t", MATCH_SH3ADD, MASK_SH3ADD, match_opcode, 0 },

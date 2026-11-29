@@ -367,6 +367,36 @@ static inline unsigned int riscv_insn_length (insn_t insn)
 #define OP_SH_VIMM		15
 #define OP_MASK_VMASK		0x1
 #define OP_SH_VMASK		25
+
+/* Experimental packed and system instruction fields.  */
+#define OP_MASK_PACK_IMM8	0xff
+#define OP_SH_PACK_IMM8	16
+#define OP_MASK_PACK_IMM10	0x3ff
+#define OP_SH_PACK_IMM10	15
+#define OP_MASK_PACK_SHIFT3	0x7
+#define OP_SH_PACK_SHIFT3	20
+#define OP_MASK_PACK_SHIFT4	0xf
+#define OP_SH_PACK_SHIFT4	20
+#define OP_MASK_PACK_SHIFT5	0x1f
+#define OP_SH_PACK_SHIFT5	20
+#define OP_MASK_PACK_SHIFT6	0x3f
+#define OP_SH_PACK_SHIFT6	20
+#define OP_MASK_RVO_FM	0xf
+#define OP_SH_RVO_FM	28
+#define OP_MASK_XTRAP_IMM12	0xfff
+#define OP_SH_XTRAP_IMM12	20
+
+/* Algebra instruction immediate fields.  */
+#define OP_MASK_ALG_ALT 0x1
+#define OP_SH_ALG_ALT 28
+#define OP_MASK_ALG_SEW 0x3
+#define OP_SH_ALG_SEW 23
+#define OP_MASK_ALG_WIDEN 0x3
+#define OP_SH_ALG_WIDEN 15
+#define OP_MASK_ALG_MTD8 0x7
+#define OP_SH_ALG_MTD8 9
+#define OP_MASK_ALG_MTD16 0xf
+#define OP_SH_ALG_MTD16 8
 #define OP_MASK_VFUNCT6		0x3f
 #define OP_SH_VFUNCT6		26
 #define OP_MASK_VLMUL		0x7
@@ -648,8 +678,40 @@ enum riscv_insn_class
   INSN_CLASS_XTHEADVECTOR,
   INSN_CLASS_XTHEADZVAMO,
   INSN_CLASS_XVENTANACONDOPS,
+  INSN_CLASS_XW,
+  INSN_CLASS_XY,
+  INSN_CLASS_ZVDOT4A,
+  INSN_CLASS_ZVFOFP4MIN,
+  INSN_CLASS_ZVFOFP8MIN,
+  INSN_CLASS_ZVT16E,
+  INSN_CLASS_ZVT64E,
+  INSN_CLASS_ZVT8E,
+  INSN_CLASS_ZVTBASE,
+  INSN_CLASS_ZVTBF16FMM,
+  INSN_CLASS_ZVTDMM,
+  INSN_CLASS_ZVTFMM,
+  INSN_CLASS_ZVTFP16FMM,
+  INSN_CLASS_ZVTI8I32MM,
+  INSN_CLASS_ZVTOFP8FMM,
+  INSN_CLASS_ZVZIP,
   INSN_CLASS_XXTVARITH,
   INSN_CLASS_XXTVCODER,
+  INSN_CLASS_P,
+  INSN_CLASS_RVO,
+  INSN_CLASS_XN,
+  INSN_CLASS_XT,
+  INSN_CLASS_XU,
+  INSN_CLASS_XUSCTR,
+  INSN_CLASS_XUVINVAL,
+  INSN_CLASS_XWK,
+  INSN_CLASS_XX,
+  INSN_CLASS_XX_H,
+  INSN_CLASS_XXRNMI,
+  INSN_CLASS_XXSCTR,
+  INSN_CLASS_XXVINVAL,
+  INSN_CLASS_XXVINVAL_H,
+  INSN_CLASS_XYK,
+  INSN_CLASS_ZBP,
 };
 
 /* This structure holds information for a particular instruction.  */
@@ -808,6 +870,10 @@ extern const char * const riscv_rm[8];
 extern const char * const riscv_pred_succ[16];
 extern const char riscv_vecr_names_numeric[NVECR][NRC];
 extern const char riscv_vecm_names_numeric[NVECM][NRC];
+extern const char riscv_matr_names_numeric[NVECR][NRC];
+extern const char riscv_matm_names_numeric[NVECM][NRC];
+extern const char riscv_tensr_names_numeric[NVECR][NRC];
+extern const char riscv_tensm_names_numeric[NVECM][NRC];
 extern const char * const riscv_vsew[8];
 extern const char * const riscv_vsew_altfmt[2];
 extern const char * const riscv_vlmul[8];

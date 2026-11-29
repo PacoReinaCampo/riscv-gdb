@@ -911,6 +911,10 @@ enum reg_class
   RCLASS_FPR,
   RCLASS_VECR,
   RCLASS_VECM,
+  RCLASS_MATR,
+  RCLASS_MATM,
+  RCLASS_TENSR,
+  RCLASS_TENSM,
   RCLASS_MAX,
 
   RCLASS_CSR
@@ -1474,6 +1478,11 @@ validate_riscv_insn (const struct riscv_opcode *opc, int length)
 	    case 'j':
 	    case 'k': USE_BITS (OP_MASK_VIMM, OP_SH_VIMM); break;
 	    case 'l': used_bits |= ENCODE_RVV_VI_UIMM6 (-1U); break;
+	    case 'a': USE_BITS (OP_MASK_ALG_ALT, OP_SH_ALG_ALT); break;
+	    case 'h': USE_BITS (OP_MASK_ALG_SEW, OP_SH_ALG_SEW); break;
+	    case 'n': USE_BITS (OP_MASK_ALG_WIDEN, OP_SH_ALG_WIDEN); break;
+	    case 'o': USE_BITS (OP_MASK_ALG_MTD8, OP_SH_ALG_MTD8); break;
+	    case 'p': USE_BITS (OP_MASK_ALG_MTD16, OP_SH_ALG_MTD16); break;
 	    case 'm': USE_BITS (OP_MASK_VMASK, OP_SH_VMASK); break;
 	    case 'M': break; /* Macro operand, must be a mask register.  */
 	    case 'T': break; /* Macro operand, must be a vector register.  */
@@ -1540,6 +1549,30 @@ validate_riscv_insn (const struct riscv_opcode *opc, int length)
 	    case '2': USE_BITS (OP_MASK_OP2, OP_SH_OP2); break;
 	    default:
 	      goto unknown_validate_operand;
+	    }
+	  break;
+	case 'K': /* Experimental extensions.  */
+	  switch (*++oparg)
+	    {
+	      case 'a': used_bits |= ENCODE_JTYPE_IMM (-1U); break;
+	      case 'b': used_bits |= ENCODE_BTYPE_IMM (-1U); break;
+	      case 'l': used_bits |= ENCODE_ITYPE_IMM (-1U); break;
+	      case 's': used_bits |= ENCODE_STYPE_IMM (-1U); break;
+	      case 'u': used_bits |= ENCODE_UTYPE_IMM (-1U); break;
+	      case '7': USE_BITS (0x7f, OP_SH_SHAMT); break;
+	      case 'D': USE_BITS (0xf, OP_SH_RD + 1); break;
+	      case 'S': USE_BITS (0xf, OP_SH_RS1 + 1); break;
+	      case 'T': USE_BITS (0xf, OP_SH_RS2 + 1); break;
+	      case '1': USE_BITS (OP_MASK_PACK_IMM8, OP_SH_PACK_IMM8); break;
+	      case '2': USE_BITS (OP_MASK_PACK_IMM10, OP_SH_PACK_IMM10); break;
+	      case '3': USE_BITS (OP_MASK_PACK_SHIFT3, OP_SH_PACK_SHIFT3); break;
+	      case '4': USE_BITS (OP_MASK_PACK_SHIFT4, OP_SH_PACK_SHIFT4); break;
+	      case '5': USE_BITS (OP_MASK_PACK_SHIFT5, OP_SH_PACK_SHIFT5); break;
+	      case '6': USE_BITS (OP_MASK_PACK_SHIFT6, OP_SH_PACK_SHIFT6); break;
+	      case 'f': USE_BITS (OP_MASK_RVO_FM, OP_SH_RVO_FM); break;
+	      case 'i': USE_BITS (OP_MASK_XTRAP_IMM12, OP_SH_XTRAP_IMM12); break;
+	      case '0': USE_BITS (OP_MASK_PACK_IMM10, OP_SH_PACK_IMM10); break;
+	      default: goto unknown_validate_operand;
 	    }
 	  break;
 	case 'W': /* Various operands for standard z extensions.  */
@@ -1886,6 +1919,10 @@ md_begin (void)
   hash_reg_names (RCLASS_FPR, riscv_fpr_names_abi, NFPR);
   hash_reg_names (RCLASS_VECR, riscv_vecr_names_numeric, NVECR);
   hash_reg_names (RCLASS_VECM, riscv_vecm_names_numeric, NVECM);
+  hash_reg_names (RCLASS_MATR, riscv_matr_names_numeric, NVECR);
+  hash_reg_names (RCLASS_MATM, riscv_matm_names_numeric, NVECM);
+  hash_reg_names (RCLASS_TENSR, riscv_tensr_names_numeric, NVECR);
+  hash_reg_names (RCLASS_TENSM, riscv_tensm_names_numeric, NVECM);
   /* Add "fp" as an alias for "s0".  */
   hash_reg_name (RCLASS_GPR, "fp", 8);
 
@@ -2872,6 +2909,19 @@ riscv_ip (char *str, struct riscv_cl_insn *ip, expressionS *imm_expr,
 	  continue;
 	}
 
+      /* A matrix or tensor profile owns the shared vector memory opcodes.  */
+      if (insn->pinfo != INSN_MACRO && (insn->pinfo & INSN_DREF)
+	  && insn->name[0] == 'v'
+	  && ((insn->match & OP_MASK_OP) == 0x07
+	      || (insn->match & OP_MASK_OP) == 0x27)
+	  && (riscv_subset_supports (&riscv_rps_as, "xw")
+	      || riscv_subset_supports (&riscv_rps_as, "xy")))
+	{
+	  error.msg = _("vector memory opcode is owned by the active profile");
+	  error.missing_ext = NULL;
+	  continue;
+	}
+
       /* Reset error message of the previous round.  */
       error.msg = _("illegal operands");
       error.missing_ext = NULL;
@@ -2884,6 +2934,21 @@ riscv_ip (char *str, struct riscv_cl_insn *ip, expressionS *imm_expr,
 	  symbol_remove (sym, &deferred_sym_rootP, &deferred_sym_lastP);
 	  symbol_append (sym, orphan_sym_lastP, &orphan_sym_rootP,
 			 &orphan_sym_lastP);
+	}
+
+      enum reg_class vector_reg_class = RCLASS_VECR;
+      enum reg_class vector_mask_class = RCLASS_VECM;
+      if (insn->insn_class == INSN_CLASS_XW
+	  || insn->insn_class == INSN_CLASS_XWK)
+	{
+	  vector_reg_class = RCLASS_MATR;
+	  vector_mask_class = RCLASS_MATM;
+	}
+      else if (insn->insn_class == INSN_CLASS_XY
+	  || insn->insn_class == INSN_CLASS_XYK)
+	{
+	  vector_reg_class = RCLASS_TENSR;
+	  vector_mask_class = RCLASS_TENSM;
 	}
 
       create_insn (ip, insn);
@@ -3236,7 +3301,7 @@ riscv_ip (char *str, struct riscv_cl_insn *ip, expressionS *imm_expr,
 	      switch (*++oparg)
 		{
 		case 'd': /* VD */
-		  if (!reg_lookup (&asarg, RCLASS_VECR, &regno))
+		  if (!reg_lookup (&asarg, vector_reg_class, &regno))
 		    break;
 		  INSERT_OPERAND (VD, *ip, regno);
 		  continue;
@@ -3244,7 +3309,7 @@ riscv_ip (char *str, struct riscv_cl_insn *ip, expressionS *imm_expr,
 		case 'e': /* AMO VD */
 		  if (reg_lookup (&asarg, RCLASS_GPR, &regno) && regno == 0)
 		    INSERT_OPERAND (VWD, *ip, 0);
-		  else if (reg_lookup (&asarg, RCLASS_VECR, &regno))
+		  else if (reg_lookup (&asarg, vector_reg_class, &regno))
 		    {
 		      INSERT_OPERAND (VWD, *ip, 1);
 		      INSERT_OPERAND (VD, *ip, regno);
@@ -3254,7 +3319,7 @@ riscv_ip (char *str, struct riscv_cl_insn *ip, expressionS *imm_expr,
 		  continue;
 
 		case 'f': /* AMO VS3 */
-		  if (!reg_lookup (&asarg, RCLASS_VECR, &regno))
+		  if (!reg_lookup (&asarg, vector_reg_class, &regno))
 		    break;
 		  if (!EXTRACT_OPERAND (VWD, ip->insn_opcode))
 		    INSERT_OPERAND (VD, *ip, regno);
@@ -3267,19 +3332,19 @@ riscv_ip (char *str, struct riscv_cl_insn *ip, expressionS *imm_expr,
 		  continue;
 
 		case 's': /* VS1 */
-		  if (!reg_lookup (&asarg, RCLASS_VECR, &regno))
+		  if (!reg_lookup (&asarg, vector_reg_class, &regno))
 		    break;
 		  INSERT_OPERAND (VS1, *ip, regno);
 		  continue;
 
 		case 't': /* VS2 */
-		  if (!reg_lookup (&asarg, RCLASS_VECR, &regno))
+		  if (!reg_lookup (&asarg, vector_reg_class, &regno))
 		    break;
 		  INSERT_OPERAND (VS2, *ip, regno);
 		  continue;
 
 		case 'q': /* Zvbdota VS2 group base.  */
-		  if (!reg_lookup (&asarg, RCLASS_VECR, &regno))
+		  if (!reg_lookup (&asarg, vector_reg_class, &regno))
 		    break;
 		  if (regno & 0x7)
 		    as_bad (_("vector register must be aligned to an "
@@ -3308,14 +3373,14 @@ riscv_ip (char *str, struct riscv_cl_insn *ip, expressionS *imm_expr,
 		  }
 
 		case 'u': /* VS1 == VS2 */
-		  if (!reg_lookup (&asarg, RCLASS_VECR, &regno))
+		  if (!reg_lookup (&asarg, vector_reg_class, &regno))
 		    break;
 		  INSERT_OPERAND (VS1, *ip, regno);
 		  INSERT_OPERAND (VS2, *ip, regno);
 		  continue;
 
 		case 'v': /* VD == VS1 == VS2 */
-		  if (!reg_lookup (&asarg, RCLASS_VECR, &regno))
+		  if (!reg_lookup (&asarg, vector_reg_class, &regno))
 		    break;
 		  INSERT_OPERAND (VD, *ip, regno);
 		  INSERT_OPERAND (VS1, *ip, regno);
@@ -3327,7 +3392,7 @@ riscv_ip (char *str, struct riscv_cl_insn *ip, expressionS *imm_expr,
 		   v[f]merge.  It use the same encoding as the vector mask
 		   register.  */
 		case '0':
-		  if (reg_lookup (&asarg, RCLASS_VECR, &regno) && regno == 0)
+		  if (reg_lookup (&asarg, vector_reg_class, &regno) && regno == 0)
 		    continue;
 		  break;
 
@@ -3403,6 +3468,50 @@ riscv_ip (char *str, struct riscv_cl_insn *ip, expressionS *imm_expr,
 		  asarg = expr_parse_end;
 		  continue;
 
+		case 'a':
+		case 'h':
+		case 'n':
+		case 'o':
+		case 'p':
+		  {
+		    unsigned int mask, shift;
+
+		    switch (*oparg)
+		      {
+		      case 'a':
+			mask = OP_MASK_ALG_ALT;
+			shift = OP_SH_ALG_ALT;
+			break;
+		      case 'h':
+			mask = OP_MASK_ALG_SEW;
+			shift = OP_SH_ALG_SEW;
+			break;
+		      case 'n':
+			mask = OP_MASK_ALG_WIDEN;
+			shift = OP_SH_ALG_WIDEN;
+			break;
+		      case 'o':
+			mask = OP_MASK_ALG_MTD8;
+			shift = OP_SH_ALG_MTD8;
+			break;
+		      default:
+			mask = OP_MASK_ALG_MTD16;
+			shift = OP_SH_ALG_MTD16;
+			break;
+		      }
+
+		    my_getExpression (imm_expr, asarg, force_reloc);
+		    check_absolute_expr (ip, imm_expr, false);
+		    if (imm_expr->X_add_number < 0
+			|| imm_expr->X_add_number > (offsetT) mask)
+		      as_bad (_("algebra immediate must be in 0..%u"), mask);
+		    INSERT_BITS (ip->insn_opcode, imm_expr->X_add_number,
+				 mask, shift);
+		    imm_expr->X_op = O_absent;
+		    asarg = expr_parse_end;
+		    continue;
+		  }
+
 		case 'm': /* optional vector mask */
 		  if (*asarg == '\0')
 		    {
@@ -3410,7 +3519,7 @@ riscv_ip (char *str, struct riscv_cl_insn *ip, expressionS *imm_expr,
 		      continue;
 		    }
 		  else if (*asarg == ',' && asarg++
-			   && reg_lookup (&asarg, RCLASS_VECM, &regno)
+			   && reg_lookup (&asarg, vector_mask_class, &regno)
 			   && regno == 0)
 		    {
 		      INSERT_OPERAND (VMASK, *ip, 0);
@@ -3419,7 +3528,7 @@ riscv_ip (char *str, struct riscv_cl_insn *ip, expressionS *imm_expr,
 		  break;
 
 		case 'M': /* required vector mask */
-		  if (reg_lookup (&asarg, RCLASS_VECM, &regno) && regno == 0)
+		  if (reg_lookup (&asarg, vector_mask_class, &regno) && regno == 0)
 		    {
 		      INSERT_OPERAND (VMASK, *ip, 0);
 		      continue;
@@ -3427,7 +3536,7 @@ riscv_ip (char *str, struct riscv_cl_insn *ip, expressionS *imm_expr,
 		  break;
 
 		case 'T': /* vector macro temporary register */
-		  if (!reg_lookup (&asarg, RCLASS_VECR, &regno) || regno == 0)
+		  if (!reg_lookup (&asarg, vector_reg_class, &regno) || regno == 0)
 		    break;
 		  /* Store it in the FUNCT6 field as we don't have anyplace
 		     else to store it.  */
@@ -3835,6 +3944,115 @@ riscv_ip (char *str, struct riscv_cl_insn *ip, expressionS *imm_expr,
 	      asarg = expr_parse_end;
 	      imm_expr->X_op = O_absent;
 	      continue;
+
+	    case 'K': /* Experimental extensions.  */
+	      {
+		insn_t encoded;
+		offsetT value;
+
+		if (oparg[1] == 'D' || oparg[1] == 'S' || oparg[1] == 'T')
+		  {
+		    ++oparg;
+		    if (!reg_lookup (&asarg, RCLASS_GPR, &regno) || (regno & 1))
+		      break;
+		    unsigned int shift = (*oparg == 'D' ? OP_SH_RD
+					  : *oparg == 'S' ? OP_SH_RS1
+					  : OP_SH_RS2);
+		    INSERT_BITS (ip->insn_opcode, regno / 2, 0xf, shift + 1);
+		    continue;
+		  }
+
+		my_getExpression (imm_expr, asarg, force_reloc);
+		check_absolute_expr (ip, imm_expr, false);
+		value = imm_expr->X_add_number;
+		switch (*++oparg)
+		  {
+		  case 'a':
+		    if (!VALID_JTYPE_IMM (value))
+		      as_bad (_("RvO jump displacement out of range"));
+		    encoded = ENCODE_JTYPE_IMM (value);
+		    break;
+		  case 'b':
+		    if (!VALID_BTYPE_IMM (value))
+		      as_bad (_("RvO branch displacement out of range"));
+		    encoded = ENCODE_BTYPE_IMM (value);
+		    break;
+		  case 'l':
+		    if (!(VALID_ITYPE_IMM (value)))
+		      as_bad (_("RvO immediate out of range"));
+		    encoded = ENCODE_ITYPE_IMM (value);
+		    break;
+		  case 's':
+		    if (!(VALID_STYPE_IMM (value)))
+		      as_bad (_("RvO immediate out of range"));
+		    encoded = ENCODE_STYPE_IMM (value);
+		    break;
+		  case 'u':
+		    if (!(value >= 0 && value <= 0xfffff))
+		      as_bad (_("RvO immediate out of range"));
+		    encoded = ENCODE_UTYPE_IMM ((insn_t) value << 12);
+		    break;
+		  case '7':
+		    if (value < 0 || value > 127)
+		      as_bad (_("RvO shift amount out of range"));
+		    encoded = ((insn_t) value & 0x7f) << OP_SH_SHAMT;
+		    break;
+		  case '1':
+		    if (value < 0 || value > OP_MASK_PACK_IMM8)
+		      as_bad (_("immediate must be in 0..%u"), OP_MASK_PACK_IMM8);
+		    encoded = ((insn_t) value & OP_MASK_PACK_IMM8) << OP_SH_PACK_IMM8;
+		    break;
+		  case '2':
+		    if (value < 0 || value > OP_MASK_PACK_IMM10)
+		      as_bad (_("immediate must be in 0..%u"), OP_MASK_PACK_IMM10);
+		    value = ((value << 1) & 0x3fe) | ((value >> 9) & 1);
+		    encoded = ((insn_t) value & OP_MASK_PACK_IMM10) << OP_SH_PACK_IMM10;
+		    break;
+		  case '3':
+		    if (value < 0 || value > OP_MASK_PACK_SHIFT3)
+		      as_bad (_("immediate must be in 0..%u"), OP_MASK_PACK_SHIFT3);
+		    encoded = ((insn_t) value & OP_MASK_PACK_SHIFT3) << OP_SH_PACK_SHIFT3;
+		    break;
+		  case '4':
+		    if (value < 0 || value > OP_MASK_PACK_SHIFT4)
+		      as_bad (_("immediate must be in 0..%u"), OP_MASK_PACK_SHIFT4);
+		    encoded = ((insn_t) value & OP_MASK_PACK_SHIFT4) << OP_SH_PACK_SHIFT4;
+		    break;
+		  case '5':
+		    if (value < 0 || value > OP_MASK_PACK_SHIFT5)
+		      as_bad (_("immediate must be in 0..%u"), OP_MASK_PACK_SHIFT5);
+		    encoded = ((insn_t) value & OP_MASK_PACK_SHIFT5) << OP_SH_PACK_SHIFT5;
+		    break;
+		  case '6':
+		    if (value < 0 || value > OP_MASK_PACK_SHIFT6)
+		      as_bad (_("immediate must be in 0..%u"), OP_MASK_PACK_SHIFT6);
+		    encoded = ((insn_t) value & OP_MASK_PACK_SHIFT6) << OP_SH_PACK_SHIFT6;
+		    break;
+		  case 'f':
+		    if (value < 0 || value > OP_MASK_RVO_FM)
+		      as_bad (_("immediate must be in 0..%u"), OP_MASK_RVO_FM);
+		    encoded = ((insn_t) value & OP_MASK_RVO_FM) << OP_SH_RVO_FM;
+		    break;
+		  case 'i':
+		    if (value < 0 || value > OP_MASK_XTRAP_IMM12)
+		      as_bad (_("immediate must be in 0..%u"), OP_MASK_XTRAP_IMM12);
+		    encoded = ((insn_t) value & OP_MASK_XTRAP_IMM12) << OP_SH_XTRAP_IMM12;
+		    break;
+		  case '0':
+		    if (value < 0 || value > OP_MASK_PACK_IMM10)
+		      as_bad (_("immediate must be in 0..%u"), OP_MASK_PACK_IMM10);
+		    value = ((value >> 1) & 0x1ff) | ((value & 1) << 9);
+		    encoded = ((insn_t) value & OP_MASK_PACK_IMM10) << OP_SH_PACK_IMM10;
+		    break;
+		  default:
+		    goto unknown_riscv_ip_operand;
+		  }
+
+		ip->insn_opcode |= encoded;
+		imm_expr->X_op = O_absent;
+		asarg = expr_parse_end;
+		continue;
+	      }
 
 	    case 'W': /* Various operands for standard z extensions.  */
 	      switch (*++oparg)

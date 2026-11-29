@@ -375,13 +375,30 @@ riscv_zcmp_get_sregno (unsigned sreg_idx)
 /* Print insn arguments for 32/64-bit code.  */
 
 static void
-print_insn_args (const char *oparg, insn_t l, bfd_vma pc, disassemble_info *info)
+print_insn_args (const struct riscv_opcode *op, insn_t l, bfd_vma pc,
+		 disassemble_info *info)
 {
   struct riscv_private_data *pd = info->private_data;
   int rs1 = (l >> OP_SH_RS1) & OP_MASK_RS1;
   int rd = (l >> OP_SH_RD) & OP_MASK_RD;
   fprintf_styled_ftype print = info->fprintf_styled_func;
+  const char *oparg = op->args;
   const char *opargStart;
+  const char (*vector_names)[NRC] = riscv_vecr_names_numeric;
+  const char (*mask_names)[NRC] = riscv_vecm_names_numeric;
+
+  if (op->insn_class == INSN_CLASS_XW
+      || op->insn_class == INSN_CLASS_XWK)
+    {
+      vector_names = riscv_matr_names_numeric;
+      mask_names = riscv_matm_names_numeric;
+    }
+  else if (op->insn_class == INSN_CLASS_XY
+      || op->insn_class == INSN_CLASS_XYK)
+    {
+      vector_names = riscv_tensr_names_numeric;
+      mask_names = riscv_tensm_names_numeric;
+    }
 
   if (*oparg != '\0')
     print (info->stream, dis_style_text, "\t");
@@ -495,7 +512,7 @@ print_insn_args (const char *oparg, insn_t l, bfd_vma pc, disassemble_info *info
 	    case 'd':
 	    case 'f':
 	      print (info->stream, dis_style_register, "%s",
-		     riscv_vecr_names_numeric[EXTRACT_OPERAND (VD, l)]);
+		     vector_names[EXTRACT_OPERAND (VD, l)]);
 	      break;
 	    case 'e':
 	      if (!EXTRACT_OPERAND (VWD, l))
@@ -503,23 +520,23 @@ print_insn_args (const char *oparg, insn_t l, bfd_vma pc, disassemble_info *info
 		       pd->riscv_gpr_names[0]);
 	      else
 		print (info->stream, dis_style_register, "%s",
-		       riscv_vecr_names_numeric[EXTRACT_OPERAND (VD, l)]);
+		       vector_names[EXTRACT_OPERAND (VD, l)]);
 	      break;
 	    case 's':
 	      print (info->stream, dis_style_register, "%s",
-		     riscv_vecr_names_numeric[EXTRACT_OPERAND (VS1, l)]);
+		     vector_names[EXTRACT_OPERAND (VS1, l)]);
 	      break;
 	    case 't':
 	    case 'u': /* VS1 == VS2 already verified at this point.  */
 	    case 'v': /* VD == VS1 == VS2 already verified at this point.  */
 	      print (info->stream, dis_style_register, "%s",
-		     riscv_vecr_names_numeric[EXTRACT_OPERAND (VS2, l)]);
+		     vector_names[EXTRACT_OPERAND (VS2, l)]);
 	      break;
 	    case 'q':
 	      {
 		unsigned int vs2 = EXTRACT_OPERAND (VS2, l);
 		print (info->stream, dis_style_register, "%s",
-		       riscv_vecr_names_numeric[vs2 & 0x18]);
+		       vector_names[vs2 & 0x18]);
 	      }
 	      break;
 	    case 'r':
@@ -528,7 +545,7 @@ print_insn_args (const char *oparg, insn_t l, bfd_vma pc, disassemble_info *info
 	      break;
 	    case '0':
 	      print (info->stream, dis_style_register, "%s",
-		     riscv_vecr_names_numeric[0]);
+		     vector_names[0]);
 	      break;
 	    case 'b':
 	    case 'c':
@@ -582,12 +599,32 @@ print_insn_args (const char *oparg, insn_t l, bfd_vma pc, disassemble_info *info
 	      print (info->stream, dis_style_immediate, "%d",
 		     (int)EXTRACT_RVV_VI_UIMM6 (l));
 	      break;
+	    case 'a':
+	      print (info->stream, dis_style_immediate, "%u",
+		     (unsigned) EXTRACT_OPERAND (ALG_ALT, l));
+	      break;
+	    case 'h':
+	      print (info->stream, dis_style_immediate, "%u",
+		     (unsigned) EXTRACT_OPERAND (ALG_SEW, l));
+	      break;
+	    case 'n':
+	      print (info->stream, dis_style_immediate, "%u",
+		     (unsigned) EXTRACT_OPERAND (ALG_WIDEN, l));
+	      break;
+	    case 'o':
+	      print (info->stream, dis_style_immediate, "%u",
+		     (unsigned) EXTRACT_OPERAND (ALG_MTD8, l));
+	      break;
+	    case 'p':
+	      print (info->stream, dis_style_immediate, "%u",
+		     (unsigned) EXTRACT_OPERAND (ALG_MTD16, l));
+	      break;
 	    case 'm':
 	      if (!EXTRACT_OPERAND (VMASK, l))
 		{
 		  print (info->stream, dis_style_text, ",");
 		  print (info->stream, dis_style_register, "%s",
-			 riscv_vecm_names_numeric[0]);
+			 mask_names[0]);
 		}
 	      break;
 	    }
@@ -779,6 +816,72 @@ print_insn_args (const char *oparg, insn_t l, bfd_vma pc, disassemble_info *info
 
 	case 'Z':
 	  print (info->stream, dis_style_immediate, "%d", rs1);
+	  break;
+
+	case 'K': /* Experimental extensions.  */
+	  {
+	    unsigned int value;
+
+	    switch (*++oparg)
+	      {
+	      case 'a':
+		value = EXTRACT_JTYPE_IMM (l);
+		info->target = pc + (int) value;
+		break;
+	      case 'b':
+		value = EXTRACT_BTYPE_IMM (l);
+		info->target = pc + (int) value;
+		break;
+	      case 'l': value = EXTRACT_ITYPE_IMM (l); break;
+	      case 's': value = EXTRACT_STYPE_IMM (l); break;
+	      case 'u': value = (l >> 12) & 0xfffff; break;
+	      case '7': value = (l >> OP_SH_SHAMT) & 0x7f; break;
+	      case 'D':
+		print (info->stream, dis_style_register, "%s",
+		       pd->riscv_gpr_names[EXTRACT_OPERAND (RD, l) & ~1U]);
+		continue;
+	      case 'S':
+		print (info->stream, dis_style_register, "%s",
+		       pd->riscv_gpr_names[EXTRACT_OPERAND (RS1, l) & ~1U]);
+		continue;
+	      case 'T':
+		print (info->stream, dis_style_register, "%s",
+		       pd->riscv_gpr_names[EXTRACT_OPERAND (RS2, l) & ~1U]);
+		continue;
+	      case '1':
+		value = EXTRACT_OPERAND (PACK_IMM8, l);
+		break;
+	      case '2':
+		value = EXTRACT_OPERAND (PACK_IMM10, l);
+		value = (value >> 1) | ((value & 1) << 9);
+		break;
+	      case '3':
+		value = EXTRACT_OPERAND (PACK_SHIFT3, l);
+		break;
+	      case '4':
+		value = EXTRACT_OPERAND (PACK_SHIFT4, l);
+		break;
+	      case '5':
+		value = EXTRACT_OPERAND (PACK_SHIFT5, l);
+		break;
+	      case '6':
+		value = EXTRACT_OPERAND (PACK_SHIFT6, l);
+		break;
+	      case 'f':
+		value = EXTRACT_OPERAND (RVO_FM, l);
+		break;
+	      case 'i':
+		value = EXTRACT_OPERAND (XTRAP_IMM12, l);
+		break;
+	      case '0':
+		value = EXTRACT_OPERAND (PACK_IMM10, l);
+		value = ((value & 0x1ff) << 1) | (value >> 9);
+		break;
+	      default: goto undefined_modifier;
+	      }
+
+	    print (info->stream, dis_style_immediate, "%d", (int) value);
+	  }
 	  break;
 
 	case 'W': /* Various operands for standard z extensions.  */
@@ -1190,6 +1293,14 @@ riscv_disassemble_insn (bfd_vma memaddr,
 	  if ((op->xlen_requirement != 0)
 	      && (op->xlen_requirement != pd->xlen))
 	    continue;
+	  /* Even with -M max, shared opcodes require an explicit profile.  */
+	  if ((op->insn_class == INSN_CLASS_XW
+	       || op->insn_class == INSN_CLASS_XY
+	       || op->insn_class == INSN_CLASS_XWK
+	       || op->insn_class == INSN_CLASS_XYK)
+	      && !riscv_multi_subset_supports (&pd->riscv_rps_dis,
+					      op->insn_class))
+	    continue;
 	  /* Is this instruction supported by the current architecture?
 	     Also recognize Zcmt when the JVT base symbol identifies its table.  */
 	  if (!pd->all_ext)
@@ -1239,7 +1350,7 @@ riscv_disassemble_insn (bfd_vma memaddr,
 	  /* It's a match.  */
 	  (*info->fprintf_styled_func) (info->stream, dis_style_mnemonic,
 					"%s", op->name);
-	  print_insn_args (op->args, word, memaddr, info);
+	  print_insn_args (op, word, memaddr, info);
 
 	  /* Try to disassemble multi-instruction addressing sequences.  */
 	  if (pd->to_print_addr)

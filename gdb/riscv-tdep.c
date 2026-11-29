@@ -1887,7 +1887,24 @@ riscv_insn::decode (struct gdbarch *gdbarch, CORE_ADDR pc)
   /* Fetch the instruction, and the instructions length.  */
   ival = fetch_instruction (gdbarch, pc, &m_length);
 
-  if (m_length == 4)
+  /* An RvO instruction stores the standard opcode in the upper word.
+     Preserve the instruction length for stepping and return addresses.  */
+  bool rvo = false;
+  if (m_length == 8)
+    {
+      unsigned int xlen = gdbarch_bfd_arch_info (gdbarch)->bits_per_word;
+      for (const riscv_opcode *op = riscv_opcodes; op->name; ++op)
+	if (op->insn_class == INSN_CLASS_RVO
+	    && (op->xlen_requirement == 0 || op->xlen_requirement == xlen)
+	    && op->match_func (op, ival))
+	  {
+	    ival = (ival & 0xffffff80U) | ((ival >> 32) & OP_MASK_OP);
+	    rvo = true;
+	    break;
+	  }
+    }
+
+  if (m_length == 4 || rvo)
     {
       if (is_add_insn (ival))
 	decode_r_type_insn (ADD, ival);

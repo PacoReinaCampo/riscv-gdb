@@ -49,6 +49,27 @@ For example @samp{-march=rv32ima} @samp{-march=RVI20U64}
 If this option and the architecture attributes aren't set, then assembler
 will check the default configure setting --with-arch=ISA.
 
+The experimental @samp{xw} and @samp{xy} profiles select matrix and tensor
+instruction mnemonics.  For example, use @samp{-march=rv64gc_xw} with
+registers @samp{w0} through @samp{w31}, or @samp{-march=rv64gc_xy} with
+registers @samp{y0} through @samp{y31}.  Use @samp{w0.t} or @samp{y0.t}
+as the optional predicate.  These profiles reuse the vector memory
+encodings and are mutually exclusive.  Use the selected profile's
+mnemonics for loads and stores; the assembler records the selected
+profile in the ELF architecture attribute.
+
+Use @samp{-march=rv64gc_xwk} or @samp{-march=rv64gc_xyk} for the
+corresponding 48-bit cryptography instructions.  The packed-SIMD
+extension uses @samp{-march=rv64gcp} or @samp{-march=rv32gcp}; the
+RV32 register-pair operands use the even register of each pair.
+Use @samp{-march=rv64gc_rvo} to enable the 64-bit @samp{o.} forms,
+such as @samp{o.add}.  RvO branch and jump operands take an absolute
+numeric displacement in bytes.  Use @samp{-march=rv64gc_xt} for
+transactional memory, @samp{-march=rv64gc_xu} for user privilege
+instructions and @samp{-march=rv64gc_xx} for machine privilege
+instructions.  The optional control-transfer and invalidation
+subextensions can be appended to the architecture string.
+
 @cindex @samp{-misa-spec=ISAspec} option, RISC-V
 @item -misa-spec=ISAspec
 This option is deprecated and has no effect.  The default versions of the

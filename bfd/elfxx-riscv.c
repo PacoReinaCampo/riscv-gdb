@@ -1268,6 +1268,30 @@ struct riscv_implicit_subset
 static const struct riscv_implicit_subset riscv_implicit_subsets[] =
 {
   {"g", "+i,+m,+a,+f,+d,+zicsr,+zifencei", check_implicit_always},
+  {"xw", "+v,+zca", check_implicit_always},
+  {"xy", "+v,+zca", check_implicit_always},
+  {"xu", "+xn", check_implicit_always},
+  {"xusctr", "+xu", check_implicit_always},
+  {"xuvinval", "+xu", check_implicit_always},
+  {"xwk", "+xw,+zvkn,+zvks,+zvkg,+zvkb", check_implicit_always},
+  {"xxrnmi", "+xx,+smrnmi", check_implicit_always},
+  {"xxsctr", "+xx", check_implicit_always},
+  {"xxvinval", "+xx", check_implicit_always},
+  {"xyk", "+xy,+zvkn,+zvks,+zvkg,+zvkb", check_implicit_always},
+  {"zvdot4a", "+zve32x", check_implicit_always},
+  {"zvfofp4min", "+zve32f", check_implicit_always},
+  {"zvfofp8min", "+zve32f", check_implicit_always},
+  {"zvt16e", "+zvtbase", check_implicit_always},
+  {"zvt64e", "+zvtbase,+zve64x", check_implicit_always},
+  {"zvt8e", "+zvtbase", check_implicit_always},
+  {"zvtbase", "+zve32x", check_implicit_always},
+  {"zvtbf16fmm", "+zvt16e,+zve32f", check_implicit_always},
+  {"zvtdmm", "+zvt64e,+zve64d", check_implicit_always},
+  {"zvtfmm", "+zvtbase,+zve32f", check_implicit_always},
+  {"zvtfp16fmm", "+zvt16e,+zve32f", check_implicit_always},
+  {"zvti8i32mm", "+zvt8e", check_implicit_always},
+  {"zvtofp8fmm", "+zvt8e,+zve32f", check_implicit_always},
+  {"zvzip", "+zve32x", check_implicit_always},
   {"e", "+i", check_implicit_always},
   {"i", "+zicsr,+zifencei", check_implicit_for_i},
   {"ziccid", "+ziccif", check_implicit_always},
@@ -1523,6 +1547,7 @@ struct riscv_supported_ext
 
 static const struct riscv_supported_ext riscv_supported_std_ext[] =
 {
+  {"p",		0, 1, 0 },
   {"e",			1, 9, 0 },
   {"i",			2, 1, 0 },
   /* The g is a special case which we don't want to output it,
@@ -1542,6 +1567,21 @@ static const struct riscv_supported_ext riscv_supported_std_ext[] =
 
 static const struct riscv_supported_ext riscv_supported_std_z_ext[] =
 {
+  {"zbp",		1, 0, 0 },
+  {"zvdot4a",		1, 0, 0 },
+  {"zvfofp4min",		1, 0, 0 },
+  {"zvfofp8min",		1, 0, 0 },
+  {"zvt16e",		1, 0, 0 },
+  {"zvt64e",		1, 0, 0 },
+  {"zvt8e",		1, 0, 0 },
+  {"zvtbase",		1, 0, 0 },
+  {"zvtbf16fmm",		1, 0, 0 },
+  {"zvtdmm",		1, 0, 0 },
+  {"zvtfmm",		1, 0, 0 },
+  {"zvtfp16fmm",		1, 0, 0 },
+  {"zvti8i32mm",		1, 0, 0 },
+  {"zvtofp8fmm",		1, 0, 0 },
+  {"zvzip",		1, 0, 0 },
   {"zic64b",		1, 0, 0 },
   {"ziccamoa",		1, 0, 0 },
   {"ziccamoc",		1, 0, 0 },
@@ -1725,6 +1765,19 @@ static const struct riscv_supported_ext riscv_supported_std_zxm_ext[] =
 
 static const struct riscv_supported_ext riscv_supported_vendor_x_ext[] =
 {
+  {"xn",		1, 0, 0 },
+  {"xt",		1, 0, 0 },
+  {"xu",		1, 0, 0 },
+  {"xusctr",		1, 0, 0 },
+  {"xuvinval",		1, 0, 0 },
+  {"xwk",		1, 0, 0 },
+  {"xx",		1, 0, 0 },
+  {"xxrnmi",		1, 0, 0 },
+  {"xxsctr",		1, 0, 0 },
+  {"xxvinval",		1, 0, 0 },
+  {"xyk",		1, 0, 0 },
+  {"xw",		1, 0, 0 },
+  {"xy",		1, 0, 0 },
   {"xandesbfhcvt",	5, 0, 0 },
   {"xandesvbfhcvt",	5, 0, 0 },
   {"xandesvdot",	5, 0, 0 },
@@ -1770,6 +1823,13 @@ static const struct riscv_supported_ext riscv_supported_vendor_x_ext[] =
   {NULL, 0, 0, 0}
 };
 
+/* Experimental RvO uses a separate multi-letter ISA prefix.  */
+static const struct riscv_supported_ext riscv_supported_rvo_ext[] =
+{
+  {"rvo", 1, 0, 0 },
+  {NULL, 0, 0, 0}
+};
+
 static const struct riscv_supported_ext *riscv_all_supported_ext[] =
 {
   riscv_supported_std_ext,
@@ -1777,6 +1837,7 @@ static const struct riscv_supported_ext *riscv_all_supported_ext[] =
   riscv_supported_std_s_ext,
   riscv_supported_std_zxm_ext,
   riscv_supported_vendor_x_ext,
+  riscv_supported_rvo_ext,
   NULL
 };
 
@@ -1787,6 +1848,7 @@ enum riscv_prefix_ext_class
   RV_ISA_CLASS_S,
   RV_ISA_CLASS_ZXM,
   RV_ISA_CLASS_X,
+  RV_ISA_CLASS_RVO,
   RV_ISA_CLASS_SINGLE
 };
 
@@ -1808,6 +1870,7 @@ static const struct riscv_parse_prefix_config parse_config[] =
   {RV_ISA_CLASS_Z, "z"},
   {RV_ISA_CLASS_S, "s"},
   {RV_ISA_CLASS_X, "x"},
+  {RV_ISA_CLASS_RVO, "rvo"},
   {RV_ISA_CLASS_SINGLE, NULL}
 };
 
@@ -1856,6 +1919,8 @@ riscv_recognized_prefixed_ext (const char *ext)
     return riscv_known_prefixed_ext (ext, riscv_supported_std_zxm_ext);
   case RV_ISA_CLASS_S:
     return riscv_known_prefixed_ext (ext, riscv_supported_std_s_ext);
+  case RV_ISA_CLASS_RVO:
+    return riscv_known_prefixed_ext (ext, riscv_supported_rvo_ext);
   case RV_ISA_CLASS_X:
     /* Only the single x is unrecognized.  */
     if (strcmp (ext, "x") != 0)
@@ -2030,6 +2095,7 @@ riscv_get_default_ext_version (const char *name,
     case RV_ISA_CLASS_Z: table = riscv_supported_std_z_ext; break;
     case RV_ISA_CLASS_S: table = riscv_supported_std_s_ext; break;
     case RV_ISA_CLASS_X: table = riscv_supported_vendor_x_ext; break;
+    case RV_ISA_CLASS_RVO: table = riscv_supported_rvo_ext; break;
     default:
       table = riscv_supported_std_ext;
     }
@@ -2324,6 +2390,48 @@ riscv_parse_check_conflicts (riscv_parse_subset_t *rps)
   riscv_subset_t *subset = NULL;
   int xlen = *rps->xlen;
   bool no_conflict = true;
+  bool xw = riscv_subset_supports (rps, "xw");
+  bool xy = riscv_subset_supports (rps, "xy");
+
+  if (xw && xy)
+    {
+      rps->error_handler (_("xw and xy share load and store opcodes"));
+      no_conflict = false;
+    }
+
+  if (xw)
+    {
+      static const char *const conflicts[] =
+	{
+	  "xcvbi", "xcvelw", "xcvmem", "xmipscbop", "xmipscmov", "xmipslsp",
+	  "xtheadba", "xtheadbb", "xtheadcmo", "xtheadcondmov",
+	  "xtheadfmemidx", "xtheadfmv", "xtheadint", "xtheadmac",
+	  "xtheadmemidx", "xtheadmempair", "xtheadsync", "xtheadvdot",
+	  "xxtvarith", "xxtvcoder"
+	};
+      for (size_t i = 0; i < ARRAY_SIZE (conflicts); i++)
+	if (riscv_subset_supports (rps, conflicts[i]))
+	  {
+	    rps->error_handler (_("xw shares opcodes with %s"),
+				conflicts[i]);
+	    no_conflict = false;
+	  }
+    }
+
+  if (xy)
+    {
+      static const char *const conflicts[] =
+	{
+	  "xcvalu", "xcvbitmanip", "xcvmem", "xsmtvdot", "xsmtvdotii"
+	};
+      for (size_t i = 0; i < ARRAY_SIZE (conflicts); i++)
+	if (riscv_subset_supports (rps, conflicts[i]))
+	  {
+	    rps->error_handler (_("xy shares opcodes with %s"),
+				conflicts[i]);
+	    no_conflict = false;
+	  }
+    }
 
   if (riscv_subset_supports (rps, "e")
       && riscv_subset_supports (rps, "h"))
@@ -3229,6 +3337,72 @@ riscv_multi_subset_supports (riscv_parse_subset_t *rps,
       return riscv_subset_supports (rps, "xxtvcoder");
     case INSN_CLASS_XTHEADZVAMO:
       return riscv_subset_supports (rps, "xtheadzvamo");
+    case INSN_CLASS_XW:
+      return riscv_subset_supports (rps, "xw");
+    case INSN_CLASS_XY:
+      return riscv_subset_supports (rps, "xy");
+    case INSN_CLASS_ZVDOT4A:
+      return riscv_subset_supports (rps, "zvdot4a");
+    case INSN_CLASS_ZVFOFP4MIN:
+      return riscv_subset_supports (rps, "zvfofp4min");
+    case INSN_CLASS_ZVFOFP8MIN:
+      return riscv_subset_supports (rps, "zvfofp8min");
+    case INSN_CLASS_ZVT16E:
+      return riscv_subset_supports (rps, "zvt16e");
+    case INSN_CLASS_ZVT64E:
+      return riscv_subset_supports (rps, "zvt64e");
+    case INSN_CLASS_ZVT8E:
+      return riscv_subset_supports (rps, "zvt8e");
+    case INSN_CLASS_ZVTBASE:
+      return riscv_subset_supports (rps, "zvtbase");
+    case INSN_CLASS_ZVTBF16FMM:
+      return riscv_subset_supports (rps, "zvtbf16fmm");
+    case INSN_CLASS_ZVTDMM:
+      return riscv_subset_supports (rps, "zvtdmm");
+    case INSN_CLASS_ZVTFMM:
+      return riscv_subset_supports (rps, "zvtfmm");
+    case INSN_CLASS_ZVTFP16FMM:
+      return riscv_subset_supports (rps, "zvtfp16fmm");
+    case INSN_CLASS_ZVTI8I32MM:
+      return riscv_subset_supports (rps, "zvti8i32mm");
+    case INSN_CLASS_ZVTOFP8FMM:
+      return riscv_subset_supports (rps, "zvtofp8fmm");
+    case INSN_CLASS_ZVZIP:
+      return riscv_subset_supports (rps, "zvzip");
+    case INSN_CLASS_P:
+      return riscv_subset_supports (rps, "p");
+    case INSN_CLASS_RVO:
+      return riscv_subset_supports (rps, "rvo");
+    case INSN_CLASS_XN:
+      return riscv_subset_supports (rps, "xn");
+    case INSN_CLASS_XT:
+      return riscv_subset_supports (rps, "xt");
+    case INSN_CLASS_XU:
+      return riscv_subset_supports (rps, "xu");
+    case INSN_CLASS_XUSCTR:
+      return riscv_subset_supports (rps, "xusctr");
+    case INSN_CLASS_XUVINVAL:
+      return riscv_subset_supports (rps, "xuvinval");
+    case INSN_CLASS_XWK:
+      return riscv_subset_supports (rps, "xwk");
+    case INSN_CLASS_XX:
+      return riscv_subset_supports (rps, "xx");
+    case INSN_CLASS_XX_H:
+      return (riscv_subset_supports (rps, "xx")
+	      && riscv_subset_supports (rps, "h"));
+    case INSN_CLASS_XXRNMI:
+      return riscv_subset_supports (rps, "xxrnmi");
+    case INSN_CLASS_XXSCTR:
+      return riscv_subset_supports (rps, "xxsctr");
+    case INSN_CLASS_XXVINVAL:
+      return riscv_subset_supports (rps, "xxvinval");
+    case INSN_CLASS_XXVINVAL_H:
+      return (riscv_subset_supports (rps, "xxvinval")
+	      && riscv_subset_supports (rps, "h"));
+    case INSN_CLASS_XYK:
+      return riscv_subset_supports (rps, "xyk");
+    case INSN_CLASS_ZBP:
+      return riscv_subset_supports (rps, "zbp");
     case INSN_CLASS_XVENTANACONDOPS:
       return riscv_subset_supports (rps, "xventanacondops");
     case INSN_CLASS_XSFVCP:
@@ -3613,6 +3787,70 @@ riscv_multi_subset_supports_ext (riscv_parse_subset_t *rps,
       return "xtheadvector";
     case INSN_CLASS_XTHEADZVAMO:
       return "xtheadzvamo";
+    case INSN_CLASS_XW:
+      return "xw";
+    case INSN_CLASS_XY:
+      return "xy";
+    case INSN_CLASS_ZVDOT4A:
+      return "zvdot4a";
+    case INSN_CLASS_ZVFOFP4MIN:
+      return "zvfofp4min";
+    case INSN_CLASS_ZVFOFP8MIN:
+      return "zvfofp8min";
+    case INSN_CLASS_ZVT16E:
+      return "zvt16e";
+    case INSN_CLASS_ZVT64E:
+      return "zvt64e";
+    case INSN_CLASS_ZVT8E:
+      return "zvt8e";
+    case INSN_CLASS_ZVTBASE:
+      return "zvtbase";
+    case INSN_CLASS_ZVTBF16FMM:
+      return "zvtbf16fmm";
+    case INSN_CLASS_ZVTDMM:
+      return "zvtdmm";
+    case INSN_CLASS_ZVTFMM:
+      return "zvtfmm";
+    case INSN_CLASS_ZVTFP16FMM:
+      return "zvtfp16fmm";
+    case INSN_CLASS_ZVTI8I32MM:
+      return "zvti8i32mm";
+    case INSN_CLASS_ZVTOFP8FMM:
+      return "zvtofp8fmm";
+    case INSN_CLASS_ZVZIP:
+      return "zvzip";
+    case INSN_CLASS_P:
+      return "p";
+    case INSN_CLASS_RVO:
+      return "rvo";
+    case INSN_CLASS_XN:
+      return "xn";
+    case INSN_CLASS_XT:
+      return "xt";
+    case INSN_CLASS_XU:
+      return "xu";
+    case INSN_CLASS_XUSCTR:
+      return "xusctr";
+    case INSN_CLASS_XUVINVAL:
+      return "xuvinval";
+    case INSN_CLASS_XWK:
+      return "xwk";
+    case INSN_CLASS_XX:
+      return "xx";
+    case INSN_CLASS_XX_H:
+      return "xx and h";
+    case INSN_CLASS_XXRNMI:
+      return "xxrnmi";
+    case INSN_CLASS_XXSCTR:
+      return "xxsctr";
+    case INSN_CLASS_XXVINVAL:
+      return "xxvinval";
+    case INSN_CLASS_XXVINVAL_H:
+      return "xxvinval and h";
+    case INSN_CLASS_XYK:
+      return "xyk";
+    case INSN_CLASS_ZBP:
+      return "zbp";
     case INSN_CLASS_XVENTANACONDOPS:
       return "xventanacondops";
     case INSN_CLASS_XXTVARITH:
@@ -3899,6 +4137,22 @@ riscv_merge_arch_attr_info (bfd *ibfd, char *in_arch, char *out_arch,
     goto cleanup;
   if (!riscv_parse_subset (&riscv_rps_ld_out, out_arch))
     goto cleanup;
+
+  /* A profile reinterprets the vector load and store encodings.  */
+  bool in_profile = (riscv_subset_supports (&riscv_rps_ld_in, "xw")
+		     || riscv_subset_supports (&riscv_rps_ld_in, "xy"));
+  bool out_profile = (riscv_subset_supports (&riscv_rps_ld_out, "xw")
+		      || riscv_subset_supports (&riscv_rps_ld_out, "xy"));
+  if ((in_profile && !out_profile
+       && riscv_subset_supports (&riscv_rps_ld_out, "zve32x"))
+      || (out_profile && !in_profile
+	  && riscv_subset_supports (&riscv_rps_ld_in, "zve32x")))
+    {
+      _bfd_error_handler
+	(_("error: %pB: cannot merge RVV objects with an xw or xy profile"),
+	 ibfd);
+      goto cleanup;
+    }
 
   /* Checking XLEN.  */
   if (xlen_out != xlen_in)
