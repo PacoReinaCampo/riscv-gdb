@@ -75,6 +75,7 @@ enum riscv_csr_class
   CSR_CLASS_V,		/* rvv only */
   CSR_CLASS_DEBUG,	/* debug CSR */
   CSR_CLASS_H,		/* hypervisor */
+  CSR_CLASS_XN,		/* Xn user interrupts */
   CSR_CLASS_H_32,	/* hypervisor, rv32 only */
   CSR_CLASS_SMAIA,		/* Smaia */
   CSR_CLASS_SMAIA_32,		/* Smaia, rv32 only */
@@ -991,6 +992,9 @@ riscv_csr_address (const char *csr_name,
       /* Fall through.  */
     case CSR_CLASS_H:
       extension = "h";
+      break;
+    case CSR_CLASS_XN:
+      extension = "xn";
       break;
     case CSR_CLASS_F:
       extension = "f";

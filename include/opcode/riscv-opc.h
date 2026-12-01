@@ -4524,6 +4524,14 @@
 #define CSR_MPMPDELEG 0x316
 /* Zicfissp CSR addresses.  */
 #define CSR_SSP 0x11
+/* Xn user interrupt CSR addresses.  */
+#define CSR_USTATUS 0x0
+#define CSR_UIE 0x4
+#define CSR_UTVEC 0x5
+#define CSR_UEPC 0x41
+#define CSR_UCAUSE 0x42
+#define CSR_UTVAL 0x43
+#define CSR_UIP 0x44
 /* Unprivileged Floating-Point CSR addresses.  */
 #define CSR_FFLAGS 0x1
 #define CSR_FRM 0x2
@@ -5734,6 +5742,14 @@ DECLARE_CSR(mpmpdeleg, CSR_MPMPDELEG, CSR_CLASS_SMPMPDELEG)
 /* Zicfiss CSRs.  */
 DECLARE_CSR(ssp, CSR_SSP, CSR_CLASS_ZICFISS)
 /* Unprivileged Floating-Point CSRs.  */
+/* Xn user interrupt CSRs.  */
+DECLARE_CSR(ustatus, CSR_USTATUS, CSR_CLASS_XN)
+DECLARE_CSR(uie, CSR_UIE, CSR_CLASS_XN)
+DECLARE_CSR(utvec, CSR_UTVEC, CSR_CLASS_XN)
+DECLARE_CSR(uepc, CSR_UEPC, CSR_CLASS_XN)
+DECLARE_CSR(ucause, CSR_UCAUSE, CSR_CLASS_XN)
+DECLARE_CSR(utval, CSR_UTVAL, CSR_CLASS_XN)
+DECLARE_CSR(uip, CSR_UIP, CSR_CLASS_XN)
 DECLARE_CSR(fflags, CSR_FFLAGS, CSR_CLASS_F)
 DECLARE_CSR(frm, CSR_FRM, CSR_CLASS_F)
 DECLARE_CSR(fcsr, CSR_FCSR, CSR_CLASS_F)
